@@ -37,7 +37,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # O runner já tem o Android SDK. Só aceita as licenças; o Gradle baixa o que faltar.
       - name: Aceitar licenças do Android SDK
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
@@ -54,7 +53,11 @@ jobs:
       - name: Build debug APK
         run: |
           cd "$PROJECT_DIR"
-          gradle assembleDebug --no-daemon --stacktrace
+          gradle assembleDebug --no-daemon --console=plain > build.log 2>&1 || {
+            echo "===== ERROS ====="
+            grep -E "^e: |What went wrong" -A4 build.log | head -60
+            exit 1
+          }
 
       - name: Copiar APK
         run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$GITHUB_WORKSPACE/XGaleria.apk"
