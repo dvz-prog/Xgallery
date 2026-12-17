@@ -15,7 +15,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Aceita o projeto dentro de um .zip na raiz do repositório (sem extrair) ou já extraído.
       - name: Localizar projeto (extrai o zip se houver)
         run: |
           mkdir -p _src
@@ -38,7 +37,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      # O runner já tem o Android SDK. Só aceita as licenças; o Gradle baixa o que faltar.
+      - name: Aceitar licenças do Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKM=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)
+          echo "sdkmanager: $SDKM"
+          if [ -n "$SDKM" ]; then
+            yes | "$SDKM" --licenses > /dev/null || true
+          fi
 
       - uses: gradle/actions/setup-gradle@v4
         with:
