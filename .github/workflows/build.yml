@@ -22,6 +22,7 @@ jobs:
           mkdir -p _src
           unzip -o XGaleria.zip -d _src
           ls -R _src
+          md5sum _src/XGaleria/app/src/main/java/local/xgaleria/GalleryActivity.kt
 
       - uses: actions/setup-java@v4
         with:
