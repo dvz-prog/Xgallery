@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, master]
     tags: ["v*"]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -15,59 +16,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Localizar projeto (extrai o zip se houver)
+      - name: Extract project from zip
         run: |
+          rm -rf _src
           mkdir -p _src
-          shopt -s nullglob
-          for z in ./*.zip; do
-            echo "Extraindo $z"
-            unzip -q -o "$z" -d _src
-          done
-          SETTINGS=$(find . -name settings.gradle.kts -not -path "./_src/*/_src/*" | head -n 1)
-          if [ -z "$SETTINGS" ]; then
-            echo "settings.gradle.kts não encontrado (nem no zip)." >&2
-            exit 1
-          fi
-          DIR=$(dirname "$SETTINGS")
-          echo "Projeto em: $DIR"
-          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+          unzip -o XGaleria.zip -d _src
+          ls -R _src
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Aceitar licenças do Android SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          SDKM=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)
-          echo "sdkmanager: $SDKM"
-          if [ -n "$SDKM" ]; then
-            yes | "$SDKM" --licenses > /dev/null || true
-          fi
+      - uses: android-actions/setup-android@v3
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
 
       - name: Build debug APK
-        run: |
-          cd "$PROJECT_DIR"
-          gradle assembleDebug --no-daemon --console=plain > build.log 2>&1 || {
-            echo "===== ERROS ====="
-            grep -E "^e: |What went wrong" -A4 build.log | head -60
-            exit 1
-          }
+        working-directory: _src/XGaleria
+        run: gradle assembleDebug --no-daemon --stacktrace
 
-      - name: Copiar APK
-        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$GITHUB_WORKSPACE/XGaleria.apk"
+      - name: Rename APK
+        run: cp _src/XGaleria/app/build/outputs/apk/debug/app-debug.apk XGaleria.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: XGaleria-apk
           path: XGaleria.apk
 
-      - name: Publicar release (tags v*)
+      - name: Publish release (tags v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
